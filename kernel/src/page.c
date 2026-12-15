@@ -144,17 +144,9 @@ void *get_space_in_page(Page _page, Page_Index _index, PAGE_SIZE req_size, PAGE_
     }
 
     if(addr != NULL){
-        if(_page[_index] == req_size){
-            /**
-             * 这种情况说明有气泡: 当前页下没有完整的空闲子页了
-             * 即: 从当前页的视角来看, 它区域内的空闲地址是不连续的
-             * 即使页内还有空闲的碎片, 也应该标记为不可再分配
-             */
-            _page[_index] = HAVE_BUBBLE;
-        }
-        else{
-            _page[_index] = _page[left] > _page[right] ? _page[left] : _page[right];
-        }
+        // 分配掉最大的空闲块后，另一侧仍可能有较小的空闲块。
+        Page_Node available = _page[left] > _page[right] ? _page[left] : _page[right];
+        _page[_index] = available == FULL_USED ? HAVE_BUBBLE : available;
     }
 
     return addr;
@@ -208,7 +200,7 @@ void free_space_in_page(const uintptr_t ptr, Page _page, Page_Index _index, PAGE
 #endif
 
     uintptr_t phsics_addr = (uintptr_t)convert_page_to_phsics(_page, _index, base_size);
-    if(phsics_addr + (1 << base_size) > ptr) { return ; }
+    if(ptr < phsics_addr || ptr - phsics_addr >= (1 << base_size)) { return ; }
     Page_Index left = left_branch(_index);
     Page_Index right = right_branch(_index);
 
